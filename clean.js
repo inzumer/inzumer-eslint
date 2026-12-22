@@ -10,6 +10,7 @@ export const clean = [
   {
     files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
     plugins: { inzumer },
+    linterOptions: { noInlineConfig: true },
     rules: {
       'inzumer/no-comments': 'warn',
       'inzumer/no-nested-if': 'warn',
