@@ -25,6 +25,7 @@
   "exports": {
     ".": "./index.js",
     "./base": "./base.js",
+    "./clean": "./clean.js",
     "./react": "./react.js",
     "./testing": "./testing.js"
   },
@@ -49,7 +50,8 @@
     "eslint-plugin-unused-imports": "^4.1.4"
   },
   "scripts": {
-    "check": "node -e \"import('./index.js').then((m) => { if (!m.base || !m.react || !m.testing) process.exit(1) })\" && prettier --check .",
+    "check": "node -e \"import('./index.js').then((m) => { if (!m.base || !m.react || !m.testing || !m.clean) process.exit(1) })\" && pnpm test && prettier --check .",
+    "test": "node --test test/*.test.js",
     "format": "prettier --write .",
     "changeset": "changeset",
     "release": "changeset publish"
