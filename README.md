@@ -18,11 +18,15 @@ import { base, react, testing } from '@inzumer/eslint';
 export default [...base, ...react, ...testing];
 ```
 
-| Export    | Adds                                                                                        |
-| --------- | ------------------------------------------------------------------------------------------- |
-| `base`    | TypeScript, imports (`import-x`), unused imports, blank line after `if` and before `return` |
-| `react`   | React, hooks and `jsx-a11y`                                                                 |
-| `testing` | Vitest rules for `*.test.*` files                                                           |
+| Export    | Adds                                                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`    | TypeScript, imports (`import-x`), unused imports, blank line after `if` and before `return`                                                          |
+| `react`   | React, hooks and `jsx-a11y`                                                                                                                          |
+| `testing` | Vitest rules for `*.test.*` files                                                                                                                    |
+| `clean`   | Opt-in, all as warnings: no comments, no nested `if`, no early returns, no silent `catch`, named parameter types, no `as`, short files and functions |
+
+`clean` goes last (`[...base, ...react, ...testing, ...clean]`). Its own rules live under the `inzumer/`
+prefix, so a project can raise one to `error` once it has no warnings left.
 
 Needs `eslint` 9 or later as a peer dependency.
 
