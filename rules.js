@@ -115,3 +115,23 @@ export const inzumer = {
     ),
   },
 };
+
+const isOption = (element) =>
+  element.attributes.some(({ name, value }) => name?.name === 'role' && value?.value === 'option');
+
+/** Accepts the options of a combobox: the field keeps the focus and handles the keyboard for them. */
+export const acceptComboboxOptions = (original) => ({
+  ...original,
+  create: (context) => {
+    const isCombobox = context.sourceCode.getText().includes('aria-activedescendant');
+    const report = (problem) => {
+      const isHandledByField = isCombobox && isOption(problem.node);
+
+      if (!isHandledByField) {
+        context.report(problem);
+      }
+    };
+
+    return original.create(Object.create(context, { report: { value: report } }));
+  },
+});

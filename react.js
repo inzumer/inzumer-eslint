@@ -4,6 +4,14 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 import { base } from './base.js';
+import { acceptComboboxOptions } from './rules.js';
+
+const CLICK_RULE = 'click-events-have-key-events';
+
+const accessibility = {
+  ...a11y,
+  rules: { ...a11y.rules, [CLICK_RULE]: acceptComboboxOptions(a11y.rules[CLICK_RULE]) },
+};
 
 /** @type {import('eslint').Linter.Config[]} */
 export const reactConfig = [
@@ -13,7 +21,7 @@ export const reactConfig = [
     plugins: {
       react,
       'react-hooks': reactHooks,
-      'jsx-a11y': a11y,
+      'jsx-a11y': accessibility,
     },
     languageOptions: {
       parserOptions: {
