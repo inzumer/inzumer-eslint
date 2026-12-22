@@ -1,5 +1,11 @@
 # @inzumer/eslint
 
+## 1.3.0
+
+### Minor Changes
+
+- 2dd9860: Accept clicks on the options of a combobox that handles the keyboard from its field, and ignore `eslint-disable` comments in the `clean` config.
+
 ## 1.2.0
 
 ### Minor Changes
