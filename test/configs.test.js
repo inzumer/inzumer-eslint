@@ -58,6 +58,13 @@ describe('config', () => {
     ]);
   });
 
+  it('should allow the gridcell role in a cell and reject the redundant ones', () => {
+    const code =
+      'export const A = () => <td role="gridcell" />;\nexport const B = () => <button role="button" />;\n';
+
+    assert.deepEqual(lint(['react'], 'a.tsx', code), ['error jsx-a11y(no-redundant-roles)']);
+  });
+
   it('should add the test rules only to the tests and only with a test runner', () => {
     const code = "it.only('should add', () => {\n  expect(1).toBe(1);\n});\n";
 
