@@ -30,7 +30,9 @@ export const base = {
     ],
     'typescript/no-explicit-any': 'warn',
     'typescript/no-non-null-assertion': 'warn',
+    'import/no-cycle': 'warn',
     'import/no-duplicates': 'error',
+    'import/no-self-import': 'error',
     'eslint/no-unused-vars': [
       'error',
       {
@@ -42,7 +44,24 @@ export const base = {
       },
     ],
     'eslint/no-console': ['warn', { allow: ['warn', 'error'] }],
+    'eslint/eqeqeq': ['error', 'always'],
     'eslint/curly': ['error', 'all'],
     'inzumer/blank-lines': 'error',
   },
+  overrides: [
+    {
+      files: ['**/*.d.ts'],
+      rules: {
+        'typescript/no-empty-object-type': ['error', { allowInterfaces: 'with-single-extends' }],
+      },
+    },
+    {
+      files: ['**/*.config.{js,cjs}'],
+      rules: { 'typescript/no-require-imports': 'off' },
+    },
+    {
+      files: ['**/logger/**'],
+      rules: { 'eslint/no-console': 'off' },
+    },
+  ],
 };

@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      oxlint:
+        specifier: ^1.99.0
+        version: 1.99.0
     devDependencies:
       '@changesets/cli':
         specifier: ^3.2.0
@@ -14,9 +18,6 @@ importers:
       oxfmt:
         specifier: ^0.84.0
         version: 0.84.0
-      oxlint:
-        specifier: ^1.99.0
-        version: 1.99.0
 
 packages:
 

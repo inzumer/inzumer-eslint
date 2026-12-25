@@ -21,6 +21,10 @@ export const clean = {
   },
   overrides: [
     {
+      files: ['**/constants/routes/**', '**/constants/routes.ts'],
+      rules: { 'inzumer/no-comments': 'off' },
+    },
+    {
       files: ['**/*.{ts,tsx}'],
       rules: {
         'inzumer/no-inline-types': 'warn',

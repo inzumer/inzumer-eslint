@@ -3,74 +3,98 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const OXLINT = fileURLToPath(new URL('../node_modules/oxlint/bin/oxlint', import.meta.url));
+const OXLINT = fileURLToPath(new URL('../bin/oxlint.js', import.meta.url));
 const PACKAGE = new URL('../index.js', import.meta.url).href;
 
-describe('presets', () => {
+describe('config', () => {
   let folder;
 
-  const lint = (presets, file, code) => {
-    const config = join(folder, 'oxlint.config.mjs');
+  const write = (file, content) => {
     const target = join(folder, file);
 
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, code);
-    writeFileSync(
-      config,
-      `import { ${presets} } from '${PACKAGE}';\nexport default { extends: [${presets}] };\n`,
-    );
-    const { stdout } = spawnSync(process.execPath, [OXLINT, '-c', config, '-f', 'json', target], {
+    writeFileSync(target, content);
+  };
+
+  const lint = (packages, file, code) => {
+    const dependencies = Object.fromEntries(packages.map((name) => [name, '*']));
+
+    write('package.json', JSON.stringify({ dependencies }));
+    write('oxlint.config.mts', `export { default } from '${PACKAGE}';\n`);
+    write(file, code);
+
+    const { stdout } = spawnSync(process.execPath, [OXLINT, '-f', 'json', file], {
+      cwd: folder,
       encoding: 'utf8',
     });
 
-    return JSON.parse(stdout).diagnostics.map(({ code: rule, severity }) => `${severity} ${rule}`);
+    return JSON.parse(stdout)
+      .diagnostics.map(({ code: rule, severity }) => `${severity} ${rule}`)
+      .sort();
   };
 
-  before(() => {
+  beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'inzumer-eslint-'));
   });
 
-  after(() => rmSync(folder, { recursive: true }));
+  afterEach(() => rmSync(folder, { recursive: true }));
 
-  it('should lint TypeScript without React rules in base', () => {
-    const code = "import { a } from 'a';\nexport const b = <div onClick={run} />;\n";
+  it('should lint TypeScript without React rules when the project has no React', () => {
+    const code = 'import { a } from \'a\';\nexport const b = <img src="b.png" />;\n';
 
-    assert.deepEqual(lint('base', 'a.tsx', code), ['error eslint(no-unused-vars)']);
+    assert.deepEqual(lint([], 'a.tsx', code), ['error eslint(no-unused-vars)']);
   });
 
-  it('should add hooks and accessibility in react', () => {
+  it('should add hooks and accessibility when the project has React', () => {
     const code =
       'export const App = () => {\n  if (a) {\n    useState();\n  }\n\n  return <img src="a.png" />;\n};\n';
 
-    assert.deepEqual(lint('base, react', 'a.tsx', code).sort(), [
+    assert.deepEqual(lint(['react'], 'a.tsx', code), [
       'error jsx-a11y(alt-text)',
       'error react-hooks(rules-of-hooks)',
     ]);
   });
 
-  it('should add the Vitest rules only to the tests', () => {
-    const code = "it.only('adds', () => {\n  expect(1).toBe(1);\n});\n";
+  it('should add the test rules only to the tests and only with a test runner', () => {
+    const code = "it.only('should add', () => {\n  expect(1).toBe(1);\n});\n";
 
-    assert.deepEqual(lint('base, testing', 'a.test.ts', code), ['error vitest(no-focused-tests)']);
-    assert.deepEqual(lint('base, testing', 'a.ts', code), []);
+    assert.deepEqual(lint(['vitest'], 'a.test.ts', code), ['error vitest(no-focused-tests)']);
+    assert.deepEqual(lint(['vitest'], 'a.ts', code), []);
+    assert.deepEqual(lint([], 'a.test.ts', code), []);
   });
 
-  it('should keep value imports in the injected classes of nest', () => {
+  it('should keep value imports in the injected classes of Nest', () => {
     const code =
       "import { Api } from './api';\n\nexport class Users {\n  constructor(private readonly api: Api) {}\n}\n";
 
-    assert.deepEqual(lint('base, nest', 'users.service.ts', code), []);
-    assert.deepEqual(lint('base, nest', 'users.ts', code), [
+    assert.deepEqual(lint(['@nestjs/core'], 'users.service.ts', code), []);
+    assert.deepEqual(lint(['@nestjs/core'], 'users.ts', code), [
       'error typescript(consistent-type-imports)',
     ]);
   });
 
-  it('should not let a comment turn rules off in clean', () => {
-    const ignored = lint('base, clean', 'a.ts', '/* eslint-disable */\ndebug;\n');
-    const reported = lint('base, clean', 'b.ts', 'debug; // oxlint-disable-line\n');
+  it('should ask for the aliases only when tsconfig.json has them', () => {
+    const code = "import { a } from '../a';\n\nexport const b = a;\n";
+
+    assert.deepEqual(lint([], 'src/b/b.ts', code), []);
+    write('tsconfig.json', '{ "compilerOptions": { "paths": { "@utils": ["./src/utils"] } } }');
+    assert.deepEqual(lint([], 'src/b/b.ts', code), ['warning eslint(no-restricted-imports)']);
+  });
+
+  it('should report circular imports', () => {
+    write('b.ts', "import { a } from './a';\n\nexport const b = () => a;\n");
+
+    const code = "import { b } from './b';\n\nexport const a = () => b;\n";
+
+    assert.deepEqual(lint([], 'a.ts', code), ['warning import(no-cycle)']);
+  });
+
+  it('should not let a comment turn rules off', () => {
+    const ignored = lint([], 'a.ts', '/* eslint-disable */\ndebug;\n');
+    const reported = lint([], 'b.ts', 'debug; // oxlint-disable-line\n');
 
     assert.ok(ignored.includes('error eslint(no-unused-expressions)'));
     assert.ok(reported.includes('error inzumer(no-disable-comments)'));

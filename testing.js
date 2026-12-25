@@ -3,7 +3,7 @@ import { errors } from './plugin.js';
 export const testing = {
   overrides: [
     {
-      files: ['**/*.{test,spec}.{js,jsx,ts,tsx}', '**/test/**'],
+      files: ['**/*.{test,spec}.{js,jsx,ts,tsx}', '**/{test,__tests__}/**'],
       plugins: ['vitest'],
       rules: {
         ...errors('vitest', [
@@ -24,10 +24,13 @@ export const testing = {
           'valid-describe-callback',
           'valid-expect',
           'valid-expect-in-promise',
-          'valid-title',
         ]),
         'vitest/consistent-test-it': ['error', { fn: 'it' }],
         'vitest/no-disabled-tests': 'warn',
+        'vitest/valid-title': [
+          'warn',
+          { mustMatch: { it: ['^should ', 'Test titles must start with "should "'] } },
+        ],
       },
     },
   ],

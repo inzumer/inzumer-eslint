@@ -97,4 +97,10 @@ export const react = {
     ],
     'inzumer/click-events-have-key-events': 'error',
   },
+  overrides: [
+    {
+      files: ['**/Switch/**'],
+      rules: { 'jsx-a11y/role-has-required-aria-props': 'off' },
+    },
+  ],
 };
