@@ -1,5 +1,11 @@
 # @inzumer/eslint
 
+## 2.0.1
+
+### Patch Changes
+
+- c9ea5ac: Allow `role="gridcell"` in `<td>`, as version 1 did: a cell is only a gridcell inside a grid.
+
 ## 2.0.0
 
 ### Major Changes
