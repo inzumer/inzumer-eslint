@@ -1,45 +1,100 @@
-// @ts-check
-import a11y from 'eslint-plugin-jsx-a11y';
-import react from 'eslint-plugin-react';
-import reactHooks from 'eslint-plugin-react-hooks';
+import { errors, inzumerPlugin } from './plugin.js';
 
-import { base } from './base.js';
-import { acceptComboboxOptions } from './rules.js';
+const LIST_ROLES = ['listbox', 'menu', 'menubar', 'radiogroup', 'tablist', 'tree', 'treegrid'];
+const KEYBOARD = ['onKeyPress', 'onKeyDown', 'onKeyUp'];
+const MOUSE = ['onClick', 'onMouseDown', 'onMouseUp'];
+const LOADING = ['onError', 'onLoad'];
 
-const CLICK_RULE = 'click-events-have-key-events';
-
-const accessibility = {
-  ...a11y,
-  rules: { ...a11y.rules, [CLICK_RULE]: acceptComboboxOptions(a11y.rules[CLICK_RULE]) },
-};
-
-/** @type {import('eslint').Linter.Config[]} */
-export const reactConfig = [
-  ...base,
-  {
-    files: ['**/*.{jsx,tsx}'],
-    plugins: {
-      react,
-      'react-hooks': reactHooks,
-      'jsx-a11y': accessibility,
-    },
-    languageOptions: {
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
+export const react = {
+  plugins: ['react', 'jsx-a11y'],
+  jsPlugins: [inzumerPlugin],
+  rules: {
+    ...errors('react', [
+      'jsx-key',
+      'jsx-no-comment-textnodes',
+      'jsx-no-duplicate-props',
+      'jsx-no-target-blank',
+      'jsx-no-undef',
+      'no-children-prop',
+      'no-danger-with-children',
+      'no-direct-mutation-state',
+      'no-find-dom-node',
+      'no-is-mounted',
+      'no-render-return-value',
+      'no-string-refs',
+      'no-unescaped-entities',
+      'no-unknown-property',
+      'require-render-return',
+      'rules-of-hooks',
+    ]),
+    'react/display-name': 'warn',
+    'react/exhaustive-deps': 'warn',
+    ...errors('jsx-a11y', [
+      'alt-text',
+      'anchor-has-content',
+      'anchor-is-valid',
+      'aria-activedescendant-has-tabindex',
+      'aria-props',
+      'aria-proptypes',
+      'aria-role',
+      'aria-unsupported-elements',
+      'autocomplete-valid',
+      'heading-has-content',
+      'html-has-lang',
+      'iframe-has-title',
+      'img-redundant-alt',
+      'label-has-associated-control',
+      'media-has-caption',
+      'mouse-events-have-key-events',
+      'no-access-key',
+      'no-autofocus',
+      'no-distracting-elements',
+      'no-redundant-roles',
+      'role-has-required-aria-props',
+      'role-supports-aria-props',
+      'scope',
+      'tabindex-no-positive',
+    ]),
+    'jsx-a11y/interactive-supports-focus': [
+      'error',
+      {
+        tabbable: ['button', 'checkbox', 'link', 'searchbox', 'spinbutton', 'switch', 'textbox'],
       },
-    },
-    settings: {
-      react: { version: 'detect' },
-    },
-    rules: {
-      ...react.configs['recommended'].rules,
-      ...reactHooks.configs['recommended'].rules,
-      ...a11y.configs['recommended'].rules,
-      'react/react-in-jsx-scope': 'off',
-      'react/prop-types': 'off',
-      'react/display-name': 'warn',
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
-    },
+    ],
+    'jsx-a11y/no-interactive-element-to-noninteractive-role': [
+      'error',
+      { tr: ['none', 'presentation'], canvas: ['img'] },
+    ],
+    'jsx-a11y/no-noninteractive-element-interactions': [
+      'error',
+      {
+        handlers: [...MOUSE, ...KEYBOARD, ...LOADING],
+        alert: KEYBOARD,
+        body: LOADING,
+        dialog: KEYBOARD,
+        iframe: LOADING,
+        img: LOADING,
+      },
+    ],
+    'jsx-a11y/no-noninteractive-element-to-interactive-role': [
+      'error',
+      {
+        ul: LIST_ROLES,
+        ol: LIST_ROLES,
+        li: ['menuitem', 'menuitemradio', 'menuitemcheckbox', 'option', 'row', 'tab', 'treeitem'],
+        table: ['grid'],
+        td: ['gridcell'],
+        fieldset: ['radiogroup', 'presentation'],
+      },
+    ],
+    'jsx-a11y/no-noninteractive-tabindex': [
+      'error',
+      { tags: [], roles: ['tabpanel'], allowExpressionValues: true },
+    ],
+    'jsx-a11y/no-static-element-interactions': [
+      'error',
+      { allowExpressionValues: true, handlers: [...MOUSE, ...KEYBOARD] },
+    ],
+    'inzumer/click-events-have-key-events': 'error',
   },
-];
+};

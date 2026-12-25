@@ -1,18 +1,34 @@
-// @ts-check
-import vitest from '@vitest/eslint-plugin';
+import { errors } from './plugin.js';
 
-/** @type {import('eslint').Linter.Config[]} */
-export const testing = [
-  {
-    files: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/test/**'],
-    plugins: { vitest },
-    rules: {
-      ...vitest.configs['recommended'].rules,
-      'vitest/consistent-test-it': ['error', { fn: 'it' }],
-      'vitest/no-disabled-tests': 'warn',
-      'vitest/no-focused-tests': 'error',
-      'vitest/prefer-to-be': 'error',
-      'vitest/prefer-to-have-length': 'error',
+export const testing = {
+  overrides: [
+    {
+      files: ['**/*.{test,spec}.{js,jsx,ts,tsx}', '**/test/**'],
+      plugins: ['vitest'],
+      rules: {
+        ...errors('vitest', [
+          'expect-expect',
+          'no-commented-out-tests',
+          'no-conditional-expect',
+          'no-focused-tests',
+          'no-identical-title',
+          'no-import-node-test',
+          'no-interpolation-in-snapshots',
+          'no-mocks-import',
+          'no-standalone-expect',
+          'no-unneeded-async-expect-function',
+          'prefer-called-exactly-once-with',
+          'prefer-to-be',
+          'prefer-to-have-length',
+          'require-local-test-context-for-concurrent-snapshots',
+          'valid-describe-callback',
+          'valid-expect',
+          'valid-expect-in-promise',
+          'valid-title',
+        ]),
+        'vitest/consistent-test-it': ['error', { fn: 'it' }],
+        'vitest/no-disabled-tests': 'warn',
+      },
     },
-  },
-];
+  ],
+};

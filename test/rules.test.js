@@ -1,26 +1,60 @@
 import { describe, it } from 'node:test';
-import tsParser from '@typescript-eslint/parser';
-import { RuleTester } from 'eslint';
 
-import { inzumer } from '../rules.js';
+import { RuleTester } from 'oxlint/plugins-dev';
+
+import inzumer from '../rules.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
-const tester = new RuleTester({
-  languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
-});
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } });
 const errors = [{ messageId: 'found' }];
+const toInvalid = (sample) =>
+  typeof sample === 'string' ? { code: sample, errors } : { ...sample, errors };
 const check = (name, valid, invalid) =>
-  tester.run(name, inzumer.rules[name], {
-    valid,
-    invalid: invalid.map((code) => ({ code, errors })),
-  });
+  tester.run(name, inzumer.rules[name], { valid, invalid: invalid.map(toInvalid) });
+
+check(
+  'blank-lines',
+  ['if (a) { b(); }\n\nc();', 'const f = () => {\n  b();\n\n  return c;\n};', 'if (a) { b(); }'],
+  [
+    { code: 'if (a) { b(); }\nc();', output: 'if (a) { b(); }\n\nc();' },
+    { code: 'if (a) { b(); } c();', output: 'if (a) { b(); }\n\n c();' },
+    { code: 'if (a) { b(); } // why\nc();', output: 'if (a) { b(); } // why\n\nc();' },
+    {
+      code: 'const f = () => {\n  b();\n  return c;\n};',
+      output: 'const f = () => {\n  b();\n\n  return c;\n};',
+    },
+  ],
+);
+
+check(
+  'click-events-have-key-events',
+  [
+    '<button onClick={choose} />',
+    '<Card onClick={choose} />',
+    '<div onClick={choose} onKeyDown={choose} />',
+    '<div onClick={choose} aria-hidden />',
+    '<><input aria-activedescendant={active} /><li role="option" onClick={choose} /></>',
+  ],
+  [
+    '<li role="option" onClick={choose} />',
+    '<div onClick={choose} aria-hidden="false" />',
+    '<a onClick={choose} />',
+    '<><input aria-activedescendant={active} /><div onClick={choose} /></>',
+  ],
+);
 
 check(
   'no-comments',
-  ['/** Adds. */\nexport const add = (a) => a + 1;', '// eslint-disable-next-line\nfoo();'],
-  ['// why\nfoo();', '/** Title */\nconst a = 1;'],
+  ['foo();', '#!/usr/bin/env node\nfoo();', '// @ts-expect-error\nfoo();'],
+  ['// why\nfoo();', '/** Adds. */\nexport const add = (a) => a + 1;', '<p>{/* why */}</p>'],
+);
+
+check(
+  'no-disable-comments',
+  ['foo();', '// disable the button\nfoo();'],
+  ['foo(); // eslint-disable-line', '// oxlint-disable-next-line\nfoo();', '/* oxlint-disable */'],
 );
 
 check(
