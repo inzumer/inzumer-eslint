@@ -49,7 +49,6 @@ export const react = {
       'no-access-key',
       'no-autofocus',
       'no-distracting-elements',
-      'no-redundant-roles',
       'role-has-required-aria-props',
       'role-supports-aria-props',
       'scope',
@@ -91,6 +90,7 @@ export const react = {
       'error',
       { tags: [], roles: ['tabpanel'], allowExpressionValues: true },
     ],
+    'jsx-a11y/no-redundant-roles': ['error', { nav: ['navigation'], td: ['gridcell'] }],
     'jsx-a11y/no-static-element-interactions': [
       'error',
       { allowExpressionValues: true, handlers: [...MOUSE, ...KEYBOARD] },
