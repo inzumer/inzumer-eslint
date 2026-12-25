@@ -1,39 +1,55 @@
 # @inzumer/eslint
 
-Shared ESLint flat configuration for Inzumer projects (TypeScript, React, a11y, Vitest). Part of the Inzumer shared packages (one repository per package:
-`inzumer-<name>` published as `@inzumer/<name>`).
+Shared [Oxlint](https://oxc.rs) configuration for Inzumer projects. Oxlint is written in Rust and
+replaces ESLint since version 2; projects still on ESLint stay on `@inzumer/eslint@1`.
 
 ## Install
 
 ```sh
-pnpm add -D @inzumer/eslint
+pnpm add -D @inzumer/eslint oxlint
 ```
+
+Needs Node 22.18 or later.
 
 ## Usage
 
-```js
-// eslint.config.mjs
-import { base, react, testing } from '@inzumer/eslint';
+Combine the presets the project needs:
 
-export default [...base, ...react, ...testing];
+```ts
+// oxlint.config.ts (oxlint.config.mts without "type": "module")
+import { base, clean, react, testing } from '@inzumer/eslint';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({ extends: [base, react, testing, clean] });
 ```
 
-| Export    | Adds                                                                                                                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base`    | TypeScript, imports (`import-x`), unused imports, blank line after `if` and before `return`                                                                                                        |
-| `react`   | React, hooks and `jsx-a11y`                                                                                                                                                                        |
-| `testing` | Vitest rules for `*.test.*` files                                                                                                                                                                  |
-| `clean`   | Opt-in, all as warnings, and `eslint-disable` comments have no effect: no comments, no nested `if`, no early returns, no silent `catch`, named parameter types, no `as`, short files and functions |
+| Project              | Presets                       |
+| -------------------- | ----------------------------- |
+| React                | `base, react, testing, clean` |
+| Nest                 | `base, nest, testing, clean`  |
+| TypeScript, no React | `base, testing, clean`        |
 
-`clean` goes last (`[...base, ...react, ...testing, ...clean]`). Its own rules live under the `inzumer/`
-prefix, so a project can raise one to `error` once it has no warnings left.
+| Preset    | Adds                                                                                                                                                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`    | TypeScript, imports, unused code, blank line after `if` and before `return`                                                                                                                                            |
+| `react`   | React, hooks and accessibility                                                                                                                                                                                         |
+| `nest`    | Keeps value imports in injected classes (services, controllers, guards…), which Nest needs at runtime                                                                                                                  |
+| `testing` | Vitest rules for the tests                                                                                                                                                                                             |
+| `clean`   | Warnings: no comments (JSDoc included), no nested `if`, no early returns, no silent `catch`, named parameter types, no `as`, short files and functions. Error: comments that turn rules off, which also have no effect |
 
-Needs `eslint` 9 or later as a peer dependency.
+The rules of this package live under `inzumer/`. A project changes one in its own `rules`, or in
+`overrides` when the preset sets it for some files only.
+
+## Moving from version 1
+
+1. Remove `eslint`, its plugins and `globals`; add `oxlint`.
+2. Replace `eslint.config.mjs` with `oxlint.config.ts`, and `eslint .` with `oxlint`.
+3. `@typescript-eslint/*` rules are `typescript/*`, and `import-x/*` are `import/*`.
+4. `no-restricted-imports` patterns do not accept lookaheads: use `group`, for example
+   `{ group: ['../**', '!../**/__tests__/**'] }`.
+5. The templates of `.astro` files are not checked, only their scripts.
 
 ## Releases
 
-[Changesets](https://github.com/changesets/changesets): add a changeset (`pnpm changeset`) with each
-change. On `main`, `.github/workflows/release.yml` opens a "Version Packages" PR and, when it is
-merged, publishes to npm (needs the `NPM_TOKEN` repository secret).
-
-Previously @inzumer/eslint-config (private, in ui-library).
+[Changesets](https://github.com/changesets/changesets): add one (`pnpm changeset`) with each change.
+On `main`, a "Version Packages" PR publishes to npm when it is merged.

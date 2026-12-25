@@ -1,71 +1,149 @@
-// @ts-check
-const PRAGMA = /^(\/\s*<reference\b|\s*(eslint-|@ts-|@vitest-environment\b))/;
+const PRAGMA = /^(\/\s*<reference\b|\s*(@ts-|@vitest-environment\b))/;
 const FUNCTIONS = ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'];
 const JSX = ['JSXElement', 'JSXFragment'];
 
-const isFunction = (node) =>
-  FUNCTIONS.includes(node?.type) ||
-  (node?.type === 'CallExpression' && node.arguments.some(isFunction)) ||
-  (node?.type === 'TSAsExpression' && isFunction(node.expression));
-
-const declaresFunction = (statement) => {
-  const node = statement.declaration ?? statement;
-
-  return (
-    ['FunctionDeclaration', 'TSDeclareFunction'].includes(node.type) ||
-    (statement.type === 'ExportDefaultDeclaration' && isFunction(node)) ||
-    (node.type === 'VariableDeclaration' &&
-      node.declarations.length === 1 &&
-      isFunction(node.declarations[0].init))
-  );
-};
-
-const isJsDoc = (comment) => comment.type === 'Block' && comment.value.startsWith('*');
-
-/** Enclosing `if` whose branch holds the node, without leaving the current function. */
-const enclosingIf = (node) => {
-  let child = node;
-  let parent = node.parent;
-
-  while (parent && !FUNCTIONS.includes(parent.type)) {
-    if (parent.type === 'IfStatement' && !isElseIf(child, parent)) {
-      return parent;
-    }
-
-    child = parent;
-    parent = parent.parent;
-  }
-
-  return null;
-};
-
 const isElseIf = (child, parent) => child.type === 'IfStatement' && parent.alternate === child;
+
+const enclosingIf = (node) => {
+  const { parent } = node;
+  const isBoundary = !parent || FUNCTIONS.includes(parent.type);
+  const isBranch = parent?.type === 'IfStatement' && !isElseIf(node, parent);
+  const found = isBranch ? parent : null;
+
+  return isBoundary || isBranch ? found : enclosingIf(parent);
+};
 
 const rule = (description, message, create) => ({
   meta: { type: 'suggestion', docs: { description }, schema: [], messages: { found: message } },
-  create: (context) => create((node) => context.report({ node, messageId: 'found' }), context),
+  create: (context) =>
+    create((node, loc = node.loc) => context.report({ loc, messageId: 'found' }), context),
 });
 
-export const inzumer = {
-  rules: {
-    'no-comments': rule(
-      'Only a JSDoc right above a top-level function',
-      'No comments: only a JSDoc right above a top-level function.',
-      (report, { sourceCode }) => ({
-        Program: (program) => {
-          const allowed = new Set(
-            program.body
-              .filter(declaresFunction)
-              .map((statement) => sourceCode.getCommentsBefore(statement).at(-1))
-              .filter((comment) => comment && isJsDoc(comment)),
-          );
+const isDisableComment = ({ value }) => /^\s*(eslint|oxlint)-(disable|enable)\b/.test(value);
 
+const locationOutsideItsReach = ({ value, loc }) => {
+  const below = { line: loc.end.line + 1, column: 0 };
+
+  return value.includes('-disable-line') ? { start: below, end: below } : loc;
+};
+
+const lineGap = (previous, next) => next.loc.start.line - previous.loc.end.line;
+
+const needsBlankLine = (previous, next) =>
+  previous.type === 'IfStatement' || next.type === 'ReturnStatement';
+
+const reportMissingBlankLines = (context, statements) => {
+  const { sourceCode } = context;
+
+  statements.slice(1).forEach((next, index) => {
+    const previous = statements[index];
+    const steps = [previous, ...sourceCode.getCommentsBefore(next), next];
+    const isSeparated = steps.slice(1).some((step, at) => lineGap(steps[at], step) > 1);
+
+    if (needsBlankLine(previous, next) && !isSeparated) {
+      const anchorIndex = steps.slice(1, -1).filter((step) => lineGap(previous, step) === 0).length;
+      const anchor = steps[anchorIndex];
+      const isSameLine = lineGap(anchor, steps[anchorIndex + 1]) === 0;
+
+      context.report({
+        node: next,
+        messageId: 'found',
+        fix: (fixer) => fixer.insertTextAfter(anchor, isSameLine ? '\n\n' : '\n'),
+      });
+    }
+  });
+};
+
+const KEY_HANDLERS = ['onKeyDown', 'onKeyUp', 'onKeyPress'];
+const INTERACTIVE = ['button', 'input', 'option', 'select', 'summary', 'textarea'];
+const PRESENTATION = ['none', 'presentation'];
+
+const attributeNamed = (element, name) =>
+  element.attributes.find((attribute) => attribute.name?.name === name);
+
+const isHidden = (element) => {
+  const attribute = attributeNamed(element, 'aria-hidden');
+  const value = attribute?.value?.expression?.value ?? attribute?.value?.value ?? true;
+
+  return Boolean(attribute) && String(value) === 'true';
+};
+
+const isOperable = (element) => {
+  const { name } = element.name;
+  const isComponent = !/^[a-z]/.test(name ?? '');
+  const isLink = name === 'a' && Boolean(attributeNamed(element, 'href'));
+
+  return isComponent || isLink || INTERACTIVE.includes(name);
+};
+
+const answersToKeyboard = (element, isCombobox) => {
+  const role = attributeNamed(element, 'role')?.value?.value;
+  const isHandledByField = isCombobox && role === 'option';
+  const hasKeyHandler = KEY_HANDLERS.some((handler) => attributeNamed(element, handler));
+
+  return (
+    isOperable(element) ||
+    isHandledByField ||
+    hasKeyHandler ||
+    isHidden(element) ||
+    PRESENTATION.includes(role)
+  );
+};
+
+const inzumer = {
+  meta: { name: 'inzumer' },
+  rules: {
+    'blank-lines': {
+      meta: {
+        type: 'layout',
+        docs: { description: 'A blank line after every `if` and before every `return`' },
+        fixable: 'whitespace',
+        schema: [],
+        messages: { found: 'Leave a blank line after an `if` and before a `return`.' },
+      },
+      create: (context) => ({
+        Program: ({ body }) => reportMissingBlankLines(context, body),
+        BlockStatement: ({ body }) => reportMissingBlankLines(context, body),
+        SwitchCase: ({ consequent }) => reportMissingBlankLines(context, consequent),
+      }),
+    },
+    'click-events-have-key-events': rule(
+      'Clickable elements also answer to the keyboard',
+      'Add a keyboard handler next to `onClick`, or use a button.',
+      (report, { sourceCode }) => {
+        const isCombobox = sourceCode.getText().includes('aria-activedescendant');
+
+        return {
+          JSXOpeningElement: (node) => {
+            const isClickable = Boolean(attributeNamed(node, 'onClick'));
+
+            if (isClickable && !answersToKeyboard(node, isCombobox)) {
+              report(node);
+            }
+          },
+        };
+      },
+    ),
+    'no-comments': rule(
+      'No comments, JSDoc included',
+      'No comments: say it with names and types.',
+      (report, { sourceCode }) => ({
+        Program: () =>
           sourceCode
             .getAllComments()
-            .filter((comment) => comment.type !== 'Shebang')
-            .filter((comment) => !PRAGMA.test(comment.value) && !allowed.has(comment))
-            .forEach(report);
-        },
+            .filter(({ type, value }) => type !== 'Shebang' && !PRAGMA.test(value))
+            .forEach((comment) => report(comment)),
+      }),
+    ),
+    'no-disable-comments': rule(
+      'No comment turns a rule off',
+      'Fix the code, or adjust the rule once in the lint config.',
+      (report, { sourceCode }) => ({
+        Program: () =>
+          sourceCode
+            .getAllComments()
+            .filter(isDisableComment)
+            .forEach((comment) => report(comment, locationOutsideItsReach(comment))),
       }),
     ),
     'no-nested-if': rule(
@@ -116,22 +194,4 @@ export const inzumer = {
   },
 };
 
-const isOption = (element) =>
-  element.attributes.some(({ name, value }) => name?.name === 'role' && value?.value === 'option');
-
-/** Accepts the options of a combobox: the field keeps the focus and handles the keyboard for them. */
-export const acceptComboboxOptions = (original) => ({
-  ...original,
-  create: (context) => {
-    const isCombobox = context.sourceCode.getText().includes('aria-activedescendant');
-    const report = (problem) => {
-      const isHandledByField = isCombobox && isOption(problem.node);
-
-      if (!isHandledByField) {
-        context.report(problem);
-      }
-    };
-
-    return original.create(Object.create(context, { report: { value: report } }));
-  },
-});
+export default inzumer;
